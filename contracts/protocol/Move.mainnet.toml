@@ -1,7 +1,7 @@
 [package]
 name = "ScallopProtocol"
 version = "0.0.1"
-published-at = "0x560a9732944dbed51a46036558e452431c25392765e7e3da02506bc6a226c825"
+published-at = "0x41b449cbd50bab1065d63642b156755395ecd9d010de2a8276af3eb78f6905e6"
 
 [dependencies.Sui]
 git = "https://github.com/MystenLabs/sui.git"

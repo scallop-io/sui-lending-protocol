@@ -31,6 +31,7 @@ module protocol::error {
 
   // liquidation
   public fun unable_to_liquidate_error(): u64 { 0x0000601 }
+  public fun liquidator_not_whitelisted_error(): u64 { 0x0000602 }
 
   // collateral error
   public fun max_collateral_reached_error(): u64 { 0x0000701 }
@@ -121,6 +122,7 @@ module protocol::error {
     vec_set::insert(&mut vec_set, unable_to_borrow_a_collateral_coin());
     vec_set::insert(&mut vec_set, unable_to_borrow_other_coin_with_isolated_asset());
     vec_set::insert(&mut vec_set, unable_to_liquidate_error());
+    vec_set::insert(&mut vec_set, liquidator_not_whitelisted_error());
     vec_set::insert(&mut vec_set, max_collateral_reached_error());
     vec_set::insert(&mut vec_set, invalid_collateral_type_error());
     vec_set::insert(&mut vec_set, withdraw_collateral_too_much_error());

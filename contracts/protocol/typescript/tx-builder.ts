@@ -664,6 +664,48 @@ export class ProtocolTxBuilder {
     )
   }
 
+  addWhitelistedLiquidator(
+    suiTxBlock: SuiTxBlock,
+    address: string,
+  ) {
+    suiTxBlock.moveCall(
+      `${this.packageId}::app::add_whitelisted_liquidator`,
+      [
+        suiTxBlock.object(this.adminCapId),
+        suiTxBlock.object(this.marketId),
+        suiTxBlock.pure.address(address),
+      ],
+    )
+  }
+
+  removeWhitelistedLiquidator(
+    suiTxBlock: SuiTxBlock,
+    address: string,
+  ) {
+    suiTxBlock.moveCall(
+      `${this.packageId}::app::remove_whitelisted_liquidator`,
+      [
+        suiTxBlock.object(this.adminCapId),
+        suiTxBlock.object(this.marketId),
+        suiTxBlock.pure.address(address),
+      ],
+    )
+  }
+
+  setLiquidatorWhitelistEnabled(
+    suiTxBlock: SuiTxBlock,
+    enabled: boolean,
+  ) {
+    suiTxBlock.moveCall(
+      `${this.packageId}::app::set_liquidator_whitelist_enabled`,
+      [
+        suiTxBlock.object(this.adminCapId),
+        suiTxBlock.object(this.marketId),
+        suiTxBlock.pure.bool(enabled),
+      ],
+    )
+  }
+
   whitelistAllowAll(
     suiTxBlock: SuiTxBlock,
   ) {

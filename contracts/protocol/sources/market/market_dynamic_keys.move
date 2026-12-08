@@ -38,6 +38,12 @@ module protocol::market_dynamic_keys {
 
   struct BalanceMigrationAuthorityRegistryKey has copy, store, drop { }
 
+  /// Addresses allowed to liquidate while the liquidator whitelist is on.
+  struct LiquidatorWhitelistKey has copy, store, drop { }
+
+  /// Whether the liquidator whitelist is on. An unset key means off.
+  struct LiquidatorWhitelistEnabledKey has copy, store, drop { }
+
   public fun borrow_fee_key(type: TypeName): BorrowFeeKey {
     BorrowFeeKey{ type }
   }
@@ -81,5 +87,13 @@ module protocol::market_dynamic_keys {
 
   public fun balance_migration_authority_registry_key(): BalanceMigrationAuthorityRegistryKey {
     BalanceMigrationAuthorityRegistryKey{ }
+  }
+
+  public fun liquidator_whitelist_key(): LiquidatorWhitelistKey {
+    LiquidatorWhitelistKey { }
+  }
+
+  public fun liquidator_whitelist_enabled_key(): LiquidatorWhitelistEnabledKey {
+    LiquidatorWhitelistEnabledKey { }
   }
 }

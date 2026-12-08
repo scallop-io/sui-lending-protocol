@@ -4,6 +4,7 @@
 ///   a portion of the borrower's debt and receives discounted collateral in return.
 ///   The maximum repayable amount is capped so that liquidation brings the
 ///   obligation's risk level back toward 1 (not below).
+///   While the liquidator whitelist is on, only whitelisted addresses can liquidate.
 module protocol::liquidate {
 
   use std::type_name::{Self, TypeName};
@@ -15,9 +16,12 @@ module protocol::liquidate {
   use sui::balance;
   use sui::transfer;
   use sui::event::emit;
+  use sui::dynamic_field as df;
+  use sui::vec_set::{Self, VecSet};
 
   use protocol::obligation::{Self, Obligation};
   use protocol::market::{Self, Market};
+  use protocol::market_dynamic_keys::{Self, LiquidatorWhitelistKey, LiquidatorWhitelistEnabledKey};
   use protocol::version::{Self, Version};
   use protocol::liquidation_evaluator::calculate_liquidation_amounts;
   use protocol::error;
@@ -100,6 +104,10 @@ module protocol::liquidate {
     version::assert_current_version(version);
     market::assert_whitelist_access(market, ctx);
     assert!(
+      is_liquidator_allowed(market, tx_context::sender(ctx)),
+      error::liquidator_not_whitelisted_error()
+    );
+    assert!(
       obligation::liquidate_locked(obligation) == false,
       error::obligation_locked()
     );
@@ -157,6 +165,28 @@ module protocol::liquidate {
       coin::from_balance(available_repay_balance, ctx),
       coin::from_balance(collateral_balance, ctx)
     )
+  }
+
+  /// @notice Whether only whitelisted addresses may liquidate. An unset switch means off.
+  public fun is_liquidator_whitelist_enabled(market: &Market): bool {
+    let market_uid = market::uid(market);
+    let key = market_dynamic_keys::liquidator_whitelist_enabled_key();
+    df::exists_<LiquidatorWhitelistEnabledKey>(market_uid, key)
+      && *df::borrow<LiquidatorWhitelistEnabledKey, bool>(market_uid, key)
+  }
+
+  /// @notice Whether `liquidator` may call `liquidate` now. Always true while the whitelist is off.
+  public fun is_liquidator_allowed(market: &Market, liquidator: address): bool {
+    if (!is_liquidator_whitelist_enabled(market)) {
+      return true
+    };
+    let market_uid = market::uid(market);
+    let key = market_dynamic_keys::liquidator_whitelist_key();
+    df::exists_<LiquidatorWhitelistKey>(market_uid, key)
+      && vec_set::contains(
+        df::borrow<LiquidatorWhitelistKey, VecSet<address>>(market_uid, key),
+        &liquidator
+      )
   }
 
 }

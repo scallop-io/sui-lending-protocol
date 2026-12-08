@@ -23,9 +23,10 @@ module protocol::app {
   use whitelist::whitelist;
   use protocol::obligation_access::ObligationAccessStore;
   use protocol::obligation_access;
-  use protocol::market_dynamic_keys::{Self, BorrowFeeKey, BorrowFeeRecipientKey, SupplyLimitKey, MinCollateralAmountKey, BorrowLimitKey, IsolatedAssetKey, PauseAuthorityRegistryKey, ForcedDeleverageAuthorityRegistryKey, BalanceMigrationAuthorityRegistryKey};
+  use protocol::market_dynamic_keys::{Self, BorrowFeeKey, BorrowFeeRecipientKey, SupplyLimitKey, MinCollateralAmountKey, BorrowLimitKey, IsolatedAssetKey, PauseAuthorityRegistryKey, ForcedDeleverageAuthorityRegistryKey, BalanceMigrationAuthorityRegistryKey, LiquidatorWhitelistKey, LiquidatorWhitelistEnabledKey};
   use protocol::borrow_referral::{Self, AuthorizedWitnessList};
   use protocol::version::{Self, Version};
+  use protocol::liquidate;
   use sui::vec_set::{Self, VecSet};
   use std::vector;
 
@@ -78,6 +79,21 @@ module protocol::app {
   struct BalanceMigrationAuthorityRemovedEvent has copy, drop {
     market: ID,
     authority: address,
+  }
+
+  struct LiquidatorWhitelistAddedEvent has copy, drop {
+    market: ID,
+    liquidator: address,
+  }
+
+  struct LiquidatorWhitelistRemovedEvent has copy, drop {
+    market: ID,
+    liquidator: address,
+  }
+
+  struct LiquidatorWhitelistToggledEvent has copy, drop {
+    market: ID,
+    enabled: bool,
   }
 
   const REASONABLE_MAX_DELAYS: u64 = 0; // this function is disabled for now, hence it set as 0
@@ -530,6 +546,79 @@ module protocol::app {
     event::emit(BalanceMigrationAuthorityRemovedEvent {
       market: object::id(market),
       authority: address,
+    });
+  }
+
+  /// ======= Management of liquidator whitelist =======
+  /// While the whitelist is on, only the addresses on it can call `liquidate`.
+  public fun add_whitelisted_liquidator(
+    _admin_cap: &AdminCap,
+    market: &mut Market,
+    liquidator: address,
+    _ctx: &mut TxContext
+  ) {
+    let market_uid_mut = market::uid_mut(market);
+    let key = market_dynamic_keys::liquidator_whitelist_key();
+
+    if (!dynamic_field::exists_<LiquidatorWhitelistKey>(market_uid_mut, key)) {
+      dynamic_field::add<LiquidatorWhitelistKey, VecSet<address>>(market_uid_mut, key, vec_set::empty());
+    };
+
+    let registry = dynamic_field::borrow_mut<LiquidatorWhitelistKey, VecSet<address>>(market_uid_mut, key);
+    vec_set::insert(registry, liquidator);
+
+    event::emit(LiquidatorWhitelistAddedEvent {
+      market: object::id(market),
+      liquidator,
+    });
+  }
+
+  public fun remove_whitelisted_liquidator(
+    _admin_cap: &AdminCap,
+    market: &mut Market,
+    liquidator: address,
+    _ctx: &mut TxContext
+  ) {
+    let enabled = liquidate::is_liquidator_whitelist_enabled(market);
+    let market_uid_mut = market::uid_mut(market);
+    let key = market_dynamic_keys::liquidator_whitelist_key();
+
+    let registry = dynamic_field::borrow_mut<LiquidatorWhitelistKey, VecSet<address>>(market_uid_mut, key);
+    vec_set::remove(registry, &liquidator);
+    // An enabled whitelist with nobody on it would stop every liquidation.
+    assert!(!enabled || !vec_set::is_empty(registry), error::invalid_params_error());
+
+    event::emit(LiquidatorWhitelistRemovedEvent {
+      market: object::id(market),
+      liquidator,
+    });
+  }
+
+  public fun set_liquidator_whitelist_enabled(
+    _admin_cap: &AdminCap,
+    market: &mut Market,
+    enabled: bool,
+    _ctx: &mut TxContext
+  ) {
+    if (enabled) {
+      // An enabled whitelist with nobody on it would stop every liquidation.
+      let market_uid = market::uid(market);
+      let key = market_dynamic_keys::liquidator_whitelist_key();
+      assert!(
+        dynamic_field::exists_<LiquidatorWhitelistKey>(market_uid, key)
+          && !vec_set::is_empty(dynamic_field::borrow<LiquidatorWhitelistKey, VecSet<address>>(market_uid, key)),
+        error::invalid_params_error()
+      );
+    };
+
+    let market_uid_mut = market::uid_mut(market);
+    let key = market_dynamic_keys::liquidator_whitelist_enabled_key();
+    dynamic_field::remove_if_exists<LiquidatorWhitelistEnabledKey, bool>(market_uid_mut, key);
+    dynamic_field::add(market_uid_mut, key, enabled);
+
+    event::emit(LiquidatorWhitelistToggledEvent {
+      market: object::id(market),
+      enabled,
     });
   }
 
